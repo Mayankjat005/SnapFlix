@@ -12,10 +12,12 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
 
   try {
-    const authHeaders = {
+    const gatewayToken = (process.env.SNAPFLIX_GATEWAY_TOKEN || '').trim();
+    const authHeaders: Record<string, string> = {
       Accept: 'application/json',
       Referer: 'https://snapflix.indevs.in/',
       'X-SnapFlix-Client': 'snapflix-web',
+      ...(gatewayToken ? { Authorization: `Bearer ${gatewayToken}` } : {}),
     };
 
     const gwRes = await fetch(`${MASTER_GATEWAY}/api/v1/resolve?${searchParams.toString()}`, {

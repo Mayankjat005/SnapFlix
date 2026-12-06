@@ -45,17 +45,17 @@ export async function GET(request: NextRequest) {
       headers: fetchHeaders,
     });
 
-    // If direct fetch from Cloudflare Worker returned 403 or failed (e.g. embed.vidrift.net blocking Cloudflare Worker IPs):
-    // Fall back to dedicated VPS proxy which passes upstream protection with 200 OK
+    // If direct fetch from Cloudflare Worker returned 403 or failed:
+    // Fall back to dedicated VPS proxy with gateway token
     if (!res.ok) {
-      const vpsProxy = url.includes('vidrift.net')
-        ? `https://vidrift.snapflix.indevs.in/api/proxy/stream?v=2&url=${encodeURIComponent(url)}`
-        : `https://vidly.snapflix.indevs.in/api/proxy/stream?v=2&url=${encodeURIComponent(url)}`;
+      const vpsProxy = `https://vidly.snapflix.indevs.in/api/proxy/stream?v=2&url=${encodeURIComponent(url)}`;
+      const gatewayToken = (process.env.SNAPFLIX_GATEWAY_TOKEN || '').trim();
       try {
         const vpsRes = await fetch(vpsProxy, {
           headers: {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
             Accept: '*/*',
+            ...(gatewayToken ? { Authorization: `Bearer ${gatewayToken}` } : {}),
           },
         });
         if (vpsRes.ok) {

@@ -2379,8 +2379,8 @@ export default function NativeWebPlayer({
         setCurrentHlsAudioTrack(-1);
         userSelectedLangRef.current = null;
 
-        // Master Gateway ONLY: Unified orchestrator returning normalized streams & engine breakdown
-        const gwRes = await fetch(`${gatewayApiBase}/api/v1/resolve?${params.toString()}`);
+        // Call local Next.js server route so gateway API token stays server-side
+        const gwRes = await fetch(`/api/provider/resolve?${params.toString()}`);
         if (!gwRes.ok) {
           throw new Error(`Gateway returned HTTP ${gwRes.status}`);
         }
