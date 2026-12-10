@@ -19,6 +19,11 @@ import {
   normalizeListPage,
   normalizeTitleLogoResponse,
 } from "./normalize";
+import {
+  applyGatewayLanguagesToDetails,
+  fetchSingleAvailability,
+  filterCardsByGatewayAvailability,
+} from "./availability";
 import { mobileTmdbGet, mobileTmdbGetList, type TmdbRawList } from "./tmdb";
 import type { RawRecord } from "./text";
 import type {
@@ -115,13 +120,13 @@ export async function getMobileHome(params: HomeParams): Promise<MobileHomeRespo
     specs.map((spec) => collectionPage(params.content, spec.id, params.page)),
   );
 
-  const rows: MobileHomeRow[] = [];
+  const rawRows: MobileHomeRow[] = [];
   const failedRows: MobileHomeFailure[] = [];
 
   settled.forEach((result, index) => {
     const spec = specs[index];
     if (result.status === "fulfilled") {
-      rows.push(buildHomeRow(spec, params.content, params.page, result.value));
+      rawRows.push(buildHomeRow(spec, params.content, params.page, result.value));
       return;
     }
 
@@ -136,9 +141,20 @@ export async function getMobileHome(params: HomeParams): Promise<MobileHomeRespo
   });
 
   // If every row failed, keep the original upstream status/error for the client.
-  if (rows.length === 0) {
+  if (rawRows.length === 0) {
     throw toPublicRowError((settled[0] as PromiseRejectedResult).reason);
   }
+
+  const rows: MobileHomeRow[] = await Promise.all(
+    rawRows.map(async (row) => {
+      if (row.id === "upcoming") return row;
+      const filtered = await filterCardsByGatewayAvailability(row.results);
+      return {
+        ...row,
+        results: filtered,
+      };
+    }),
+  );
 
   const firstRow = rows[0]?.results ?? [];
   const withBackdrops = firstRow.filter((item) => item.backdropPath !== null);
@@ -158,13 +174,16 @@ export async function getMobileHome(params: HomeParams): Promise<MobileHomeRespo
 export async function getMobileList(params: ListParams): Promise<MobileListResponse> {
   const list = await collectionPage(params.content, params.collection, params.page);
   const followingPage = nextPage(list.page, list.totalPages);
+  const filteredResults = await filterCardsByGatewayAvailability(list.results, {
+    skipFilter: params.collection === "upcoming",
+  });
 
   return {
     content: params.content,
     collection: params.collection,
     title: collectionTitle(params.content, params.collection),
     ...list,
-    results: list.results.slice(0, HOME_ROW_LIMIT),
+    results: filteredResults.slice(0, HOME_ROW_LIMIT),
     nextPage: followingPage,
     endpoint: followingPage
       ? buildListEndpoint(params.content, params.collection, followingPage)
@@ -185,12 +204,17 @@ export async function getMobileSearch(params: SearchParams): Promise<MobileSearc
   );
   const list = normalizeListPage(raw, params.type === "multi" ? undefined : params.type);
   const followingPage = nextPage(list.page, list.totalPages);
+  const filteredResults = await filterCardsByGatewayAvailability(list.results, {
+    checkUnknown: true,
+    maxLiveChecks: 6,
+    timeoutMs: 2500,
+  });
 
   return {
     query: params.q,
     type: params.type,
     ...list,
-    results: list.results.slice(0, HOME_ROW_LIMIT),
+    results: filteredResults.slice(0, HOME_ROW_LIMIT),
     nextPage: followingPage,
     endpoint: followingPage ? buildSearchEndpoint(params.q, params.type, followingPage) : null,
   };
@@ -215,6 +239,7 @@ export async function getMobileDiscover(
   );
   const list = normalizeListPage(raw, params.content);
   const followingPage = nextPage(list.page, list.totalPages);
+  const filteredResults = await filterCardsByGatewayAvailability(list.results);
 
   return {
     content: params.content,
@@ -246,7 +271,7 @@ export async function getMobileDiscover(
     ...list,
     total_pages: list.totalPages,
     total_results: list.totalResults,
-    results: list.results.slice(0, HOME_ROW_LIMIT),
+    results: filteredResults.slice(0, HOME_ROW_LIMIT),
     nextPage: followingPage,
     endpoint: followingPage ? buildDiscoverEndpoint(params, followingPage) : null,
   };
@@ -283,7 +308,9 @@ export async function getMobileDetails(params: DetailsParams): Promise<MobileDet
     },
     MOBILE_CACHE_TTL.details,
   );
-  return normalizeDetails(raw, params.mediaType);
+  const details = normalizeDetails(raw, params.mediaType);
+  const gwAvailability = await fetchSingleAvailability(params.id, params.mediaType, details.title);
+  return applyGatewayLanguagesToDetails(details, gwAvailability);
 }
 
 export async function getMobileEpisodes(params: EpisodesParams): Promise<MobileEpisodesResponse> {
