@@ -115,6 +115,27 @@ function buildHomeRow(
 }
 
 export async function getMobileHome(params: HomeParams): Promise<MobileHomeResponse> {
+  if (params.page === 1) {
+    const token = (process.env.SNAPFLIX_GATEWAY_TOKEN || "").trim();
+    const gwBase = (process.env.NEXT_PUBLIC_GATEWAY_URL || "https://api.snapflix.indevs.in").replace(/\/$/, "");
+    if (token) {
+      try {
+        const snapRes = await fetch(`${gwBase}/api/v1/catalog/home?content=${params.content}`, {
+          headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+          signal: AbortSignal.timeout(3000),
+        });
+        if (snapRes.ok) {
+          const snapData = (await snapRes.json()) as MobileHomeResponse;
+          if (snapData && Array.isArray(snapData.rows) && snapData.rows.length > 0) {
+            return snapData;
+          }
+        }
+      } catch {
+        // Fall through to TMDB + availability filter
+      }
+    }
+  }
+
   const specs = HOME_COLLECTIONS[params.content];
   const settled = await Promise.allSettled(
     specs.map((spec) => collectionPage(params.content, spec.id, params.page)),

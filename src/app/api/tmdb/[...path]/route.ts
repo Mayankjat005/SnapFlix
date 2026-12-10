@@ -219,6 +219,29 @@ export async function GET(
       cacheKey,
       TMDB_PROXY_CACHE_TTL_MS,
       async () => {
+        const pageNum = Number(searchParams.get("page") || "1");
+        const token = (process.env.SNAPFLIX_GATEWAY_TOKEN || "").trim();
+        const gwBase = (process.env.NEXT_PUBLIC_GATEWAY_URL || "https://api.snapflix.indevs.in").replace(/\/$/, "");
+        if (token && pageNum === 1 && isListEndpoint(subPath)) {
+          try {
+            const snapRes = await fetch(`${gwBase}/api/v1/catalog/tmdb/${subPath}?page=1`, {
+              headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+              signal: AbortSignal.timeout(2500),
+            });
+            if (snapRes.ok) {
+              const snapBody = await snapRes.text();
+              return {
+                status: 200,
+                contentType: "application/json",
+                body: snapBody,
+                ok: true,
+              };
+            }
+          } catch {
+            // Fall through to TMDB
+          }
+        }
+
         const creds = getTmdbCredentials();
         const acceptHeader = request.headers.get("accept") || "application/json";
 
