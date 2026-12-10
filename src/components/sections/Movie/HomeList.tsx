@@ -8,23 +8,22 @@ import RowHeader from "@/components/ui/other/RowHeader";
 import { QueryList } from "@/types";
 import { unwrapCatalog } from "@/utils/catalog";
 import { useQuery } from "@tanstack/react-query";
-import { useInViewport } from "@mantine/hooks";
 import { kebabCase } from "string-ts";
 import { Movie } from "tmdb-ts/dist/types";
 
 const MovieHomeList: React.FC<QueryList<Movie>> = ({ query, name, param }) => {
   const key = kebabCase(name) + "-list";
-  const { ref, inViewport } = useInViewport();
   const { data, isPending, isError, error, refetch, isRefetching } = useQuery({
     queryFn: async () => unwrapCatalog(await query()),
     queryKey: [key],
-    enabled: inViewport,
+    staleTime: 1000 * 60 * 30,
+    gcTime: 1000 * 60 * 120,
   });
 
   const results = data?.results ?? [];
 
   return (
-    <section id={key} className="min-h-[260px] md:min-h-[310px]" ref={ref}>
+    <section id={key} className="min-h-[260px] md:min-h-[310px]">
       <div className="z-3 flex flex-col gap-2">
         <RowHeader title={name} href={`/discover?type=${param}`} className="px-4 md:px-12" />
 
