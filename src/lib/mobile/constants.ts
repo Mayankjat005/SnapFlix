@@ -129,23 +129,23 @@ export const DISCOVER_PRESET_VALUES = Object.keys(DISCOVER_PRESETS) as MobileDis
 
 /** HTTP cache TTLs (seconds). The in-isolate data cache uses the same values. */
 export const MOBILE_CACHE_TTL = {
-  home: 600,
-  partialHome: 30,
-  list: 600,
-  search: 300,
-  details: 1_800,
-  episodes: 1_800,
+  home: 18_000,
+  partialHome: 60,
+  list: 18_000,
+  search: 14_400,
+  details: 18_000,
+  episodes: 18_000,
   episodeGroup: 86_400,
-  discover: 600,
+  discover: 18_000,
   genres: 86_400,
   find: 86_400,
   titleLogos: 86_400,
   collection: 86_400,
 } as const;
 
-export const EDGE_STALE_WHILE_REVALIDATE = 300;
-export const EDGE_STALE_IF_ERROR = 600;
-export const BROWSER_MAX_AGE = 60;
+export const EDGE_STALE_WHILE_REVALIDATE = 3_600;
+export const EDGE_STALE_IF_ERROR = 18_000;
+export const BROWSER_MAX_AGE = 3_600;
 
 /** Per-isolate request budget. Cloudflare WAF/rate-limiting is the global layer. */
 export const MOBILE_RATE_LIMIT = {

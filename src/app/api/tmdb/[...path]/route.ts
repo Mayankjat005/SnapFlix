@@ -5,7 +5,7 @@ import type { MobileCard } from "@/lib/mobile/types";
 
 const TMDB_API_BASE = "https://api.themoviedb.org/3";
 const TMDB_MIRROR_BASE = "https://db.wecollege.net/3";
-const TMDB_PROXY_CACHE_TTL_MS = 15 * 60 * 1000;
+const TMDB_PROXY_CACHE_TTL_MS = 5 * 60 * 60 * 1000;
 
 const LANG_CODE_MAP: Record<string, string> = {
   hindi: "hi",
@@ -272,7 +272,7 @@ export async function GET(
       headers: {
         "Content-Type": cachedPayload.contentType,
         "Cache-Control": cachedPayload.ok
-          ? "public, s-maxage=900, stale-while-revalidate=3600"
+          ? "public, s-maxage=18000, stale-while-revalidate=3600"
           : "no-store",
       },
     });

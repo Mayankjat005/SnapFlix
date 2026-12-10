@@ -16,8 +16,8 @@ const MovieHomeList: React.FC<QueryList<Movie>> = ({ query, name, param }) => {
   const { data, isPending, isError, error, refetch, isRefetching } = useQuery({
     queryFn: async () => unwrapCatalog(await query()),
     queryKey: [key],
-    staleTime: 1000 * 60 * 30,
-    gcTime: 1000 * 60 * 120,
+    staleTime: 1000 * 60 * 60 * 5,
+    gcTime: 1000 * 60 * 60 * 6,
   });
 
   const results = data?.results ?? [];

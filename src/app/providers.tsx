@@ -11,8 +11,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 1000 * 60 * 30, // 30 minutes cache
-      gcTime: 1000 * 60 * 120, // 2 hours memory persistence
+      staleTime: 1000 * 60 * 60 * 5, // 5 hours cache
+      gcTime: 1000 * 60 * 60 * 6, // 6 hours memory persistence
       refetchOnWindowFocus: false, // Prevents heavy reload spikes when switching windows/tabs
       refetchOnReconnect: false,
       retry: 1,
