@@ -9,6 +9,25 @@ import HomePageList from "@/components/sections/Home/List";
 
 const ContinueWatching = dynamic(() => import("@/components/sections/Home/ContinueWatching"));
 
+function normalizeCatalogItem(raw: Record<string, unknown>) {
+  const releaseDate = (raw.release_date ?? raw.first_air_date ?? raw.releaseDate ?? "") as string;
+  return {
+    ...raw,
+    title: (raw.title ?? raw.name ?? "") as string,
+    name: (raw.name ?? raw.title ?? "") as string,
+    original_title: (raw.original_title ?? raw.originalTitle ?? "") as string,
+    original_name: (raw.original_name ?? raw.originalTitle ?? "") as string,
+    poster_path: (raw.poster_path ?? raw.posterPath ?? null) as string | null,
+    backdrop_path: (raw.backdrop_path ?? raw.backdropPath ?? null) as string | null,
+    release_date: releaseDate,
+    first_air_date: (raw.first_air_date ?? releaseDate) as string,
+    vote_average: Number(raw.vote_average ?? raw.voteAverage ?? 0),
+    vote_count: Number(raw.vote_count ?? raw.voteCount ?? 0),
+    genre_ids: (raw.genre_ids ?? raw.genreIds ?? []) as number[],
+    media_type: (raw.media_type ?? raw.mediaType ?? undefined) as string | undefined,
+  };
+}
+
 async function prefetchHomeCatalog(contentType: "movie" | "tv"): Promise<QueryClient> {
   const queryClient = new QueryClient();
   const token = (process.env.SNAPFLIX_GATEWAY_TOKEN || "").trim();
@@ -24,22 +43,25 @@ async function prefetchHomeCatalog(contentType: "movie" | "tv"): Promise<QueryCl
     if (!res.ok) return queryClient;
 
     const data = (await res.json()) as {
-      rows?: Array<{ title?: string; results?: unknown[] }>;
+      rows?: Array<{ title?: string; results?: Array<Record<string, unknown>> }>;
     };
     const rows = Array.isArray(data?.rows) ? data.rows : [];
     for (const row of rows) {
       if (!row?.title || !Array.isArray(row.results)) continue;
+      const normalized = row.results.map(normalizeCatalogItem);
       const key = kebabCase(row.title) + "-list";
       queryClient.setQueryData([key], {
         page: 1,
-        results: row.results,
+        results: normalized,
         total_pages: 1,
-        total_results: row.results.length,
+        total_results: normalized.length,
       });
     }
 
-    const firstResults = rows[0]?.results;
-    if (Array.isArray(firstResults) && firstResults.length > 0) {
+    const firstResults = Array.isArray(rows[0]?.results)
+      ? rows[0].results.map(normalizeCatalogItem)
+      : undefined;
+    if (firstResults && firstResults.length > 0) {
       queryClient.setQueryData(["top10-ranking", contentType], {
         page: 1,
         results: firstResults,
