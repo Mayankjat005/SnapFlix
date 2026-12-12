@@ -2687,17 +2687,25 @@ export default function NativeWebPlayer({
                 }
                 break;
               case Hls.ErrorTypes.MEDIA_ERROR: {
+                const errDetailText = `${data.details || ''} ${(data as any).reason || ''} ${(data as any).mimeType || ''} ${data.error?.message || ''}`.toLowerCase();
+                const isExplicitHevc = /hvc1|hev1|hevc|h\.265|h265/.test(errDetailText);
                 const isCodecUnsupported =
                   data.details === Hls.ErrorDetails.MANIFEST_INCOMPATIBLE_CODECS_ERROR ||
                   data.details === Hls.ErrorDetails.BUFFER_ADD_CODEC_ERROR;
                 mediaErrorCount += 1;
+                if (data.details === Hls.ErrorDetails.BUFFER_ADD_CODEC_ERROR && mediaErrorCount === 1) {
+                  console.warn('[Player] Buffer codec error on first attempt, swapping audio codec & recovering...', errDetailText);
+                  hls.swapAudioCodec();
+                  hls.recoverMediaError();
+                  break;
+                }
                 if (isCodecUnsupported || mediaErrorCount > 2) {
-                  console.warn('[Player] Fatal media/codec error:', data.details);
+                  console.warn('[Player] Fatal media/codec error:', data.details, errDetailText);
                   if (!handleAutoFailover()) {
                     setPlaybackError(
-                      isCodecUnsupported
+                      isExplicitHevc
                         ? 'This video uses HEVC (H.265) codec which is not supported by this browser. Try Safari/Edge or watch on the SnapFlix App.'
-                        : 'Playback media error occurred. Please try another server or quality.'
+                        : 'Playback media error occurred (unsupported audio/video codec or stream format). Please try another server or quality.'
                     );
                     hls.destroy();
                   }

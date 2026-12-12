@@ -3,13 +3,11 @@
 import ContentTypeSelection from "@/components/ui/other/ContentTypeSelection";
 import PopcornTvLoader from "@/components/ui/other/PopcornTvLoader";
 import { siteConfig } from "@/config/site";
-import dynamic from "next/dynamic";
+import MovieHomeList from "@/components/sections/Movie/HomeList";
+import TvShowHomeList from "@/components/sections/TV/HomeList";
+import Top10Row from "@/components/sections/Home/Top10Row";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 import { Suspense } from "react";
-
-const MovieHomeList = dynamic(() => import("@/components/sections/Movie/HomeList"));
-const TvShowHomeList = dynamic(() => import("@/components/sections/TV/HomeList"));
-const Top10Row = dynamic(() => import("@/components/sections/Home/Top10Row"));
 
 const HomePageList: React.FC = () => {
   const { movies, tvShows } = siteConfig.queryLists;

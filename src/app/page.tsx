@@ -1,13 +1,62 @@
 import { NextPage } from "next";
 import dynamic from "next/dynamic";
 import { headers } from "next/headers";
+import { HydrationBoundary, QueryClient, dehydrate } from "@tanstack/react-query";
+import { kebabCase } from "string-ts";
 import Footer from "@/components/ui/layout/Footer";
+import NetflixHeroBillboard from "@/components/sections/Home/NetflixHeroBillboard";
+import HomePageList from "@/components/sections/Home/List";
 
-const NetflixHeroBillboard = dynamic(
-  () => import("@/components/sections/Home/NetflixHeroBillboard"),
-);
 const ContinueWatching = dynamic(() => import("@/components/sections/Home/ContinueWatching"));
-const HomePageList = dynamic(() => import("@/components/sections/Home/List"));
+
+async function prefetchHomeCatalog(contentType: "movie" | "tv"): Promise<QueryClient> {
+  const queryClient = new QueryClient();
+  const token = (process.env.SNAPFLIX_GATEWAY_TOKEN || "").trim();
+  const gwBase = (process.env.NEXT_PUBLIC_GATEWAY_URL || "https://api.snapflix.indevs.in").replace(/\/$/, "");
+  if (!token) return queryClient;
+
+  try {
+    const res = await fetch(`${gwBase}/api/v1/catalog/home?content=${contentType}`, {
+      headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(2500),
+      next: { revalidate: 300 },
+    });
+    if (!res.ok) return queryClient;
+
+    const data = (await res.json()) as {
+      rows?: Array<{ title?: string; results?: unknown[] }>;
+    };
+    const rows = Array.isArray(data?.rows) ? data.rows : [];
+    for (const row of rows) {
+      if (!row?.title || !Array.isArray(row.results)) continue;
+      const key = kebabCase(row.title) + "-list";
+      queryClient.setQueryData([key], {
+        page: 1,
+        results: row.results,
+        total_pages: 1,
+        total_results: row.results.length,
+      });
+    }
+
+    const firstResults = rows[0]?.results;
+    if (Array.isArray(firstResults) && firstResults.length > 0) {
+      queryClient.setQueryData(["top10-ranking", contentType], {
+        page: 1,
+        results: firstResults,
+        total_pages: 1,
+        total_results: firstResults.length,
+      });
+      queryClient.setQueryData(["netflix-hero-billboard", contentType, ""], {
+        results: firstResults,
+        source: "trending",
+      });
+    }
+  } catch {
+    // Client React Query will fall back to fetching if SSR prefetch times out.
+  }
+
+  return queryClient;
+}
 
 interface HomePageProps {
   searchParams: Promise<{
@@ -50,18 +99,22 @@ INCIDENT ID: #YOUR_EGO_HAS_BEEN_CRUSHED | PROTOCOL: ZERO_CHILL`}
   }
 
   const { content } = await searchParams;
+  const contentType: "movie" | "tv" = content === "tv" ? "tv" : "movie";
+  const queryClient = await prefetchHomeCatalog(contentType);
 
   return (
-    <div className="flex flex-col">
-      <NetflixHeroBillboard contentType={content === "tv" ? "tv" : "movie"} />
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <div className="flex flex-col">
+        <NetflixHeroBillboard contentType={contentType} />
 
-      <div className="relative z-10 flex flex-col gap-8 md:gap-11">
-        <ContinueWatching />
-        <HomePageList />
+        <div className="relative z-10 flex flex-col gap-8 md:gap-11">
+          <ContinueWatching />
+          <HomePageList />
+        </div>
+
+        <Footer />
       </div>
-
-      <Footer />
-    </div>
+    </HydrationBoundary>
   );
 };
 
