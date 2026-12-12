@@ -126,7 +126,7 @@ export async function fetchSingleAvailability(
     if (title) qs.set("title", title);
     const res = await fetch(`${MASTER_GATEWAY}/api/v1/availability?${qs.toString()}`, {
       headers: gatewayHeaders(),
-      signal: AbortSignal.timeout(4000),
+      signal: AbortSignal.timeout(1500),
     });
     if (!res.ok) return null;
     const data: any = await res.json();

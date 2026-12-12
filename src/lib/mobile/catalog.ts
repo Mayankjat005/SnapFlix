@@ -321,16 +321,18 @@ export async function getMobileGenres(
 export async function getMobileDetails(params: DetailsParams): Promise<MobileDetails> {
   const append =
     params.mediaType === "movie" ? MOVIE_APPEND_TO_RESPONSE : TV_APPEND_TO_RESPONSE;
-  const raw = await mobileTmdbGet<RawRecord>(
-    `/${params.mediaType}/${params.id}`,
-    {
-      append_to_response: append,
-      include_image_language: TMDB_LOGO_LANGUAGES,
-    },
-    MOBILE_CACHE_TTL.details,
-  );
+  const [raw, gwAvailability] = await Promise.all([
+    mobileTmdbGet<RawRecord>(
+      `/${params.mediaType}/${params.id}`,
+      {
+        append_to_response: append,
+        include_image_language: TMDB_LOGO_LANGUAGES,
+      },
+      MOBILE_CACHE_TTL.details,
+    ),
+    fetchSingleAvailability(params.id, params.mediaType),
+  ]);
   const details = normalizeDetails(raw, params.mediaType);
-  const gwAvailability = await fetchSingleAvailability(params.id, params.mediaType, details.title);
   return applyGatewayLanguagesToDetails(details, gwAvailability);
 }
 
